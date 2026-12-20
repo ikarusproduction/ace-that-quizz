@@ -39,7 +39,12 @@ jobs:
         working-directory: pocket-toy-tactics/android
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          # Maven repositories sometimes answer 429 (rate limit): retry with a pause before giving up.
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build.log"; then exit 0; fi
+            echo "Attempt $attempt failed, retrying in $((attempt * 30))s"; sleep $((attempt * 30))
+          done
+          exit 1
 
       - name: Publish release
         if: always()
