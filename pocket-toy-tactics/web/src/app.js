@@ -18,6 +18,8 @@
   const IMG = {};
   for (const t of content.troops) IMG[t.id] = b64Url(DATA.images[t.id], "image/webp");
   $("keyart").src = b64Url(DATA.keyart, "image/webp");
+  const BOARD_IMG = {};
+  for (const [tid, b64] of Object.entries(DATA.boards || {})) BOARD_IMG[tid] = b64Url(b64, "image/webp");
   // Shared SVG definitions, created once: token portraits and their circular clip (re-creating
   // <image> elements on every render made phones re-decode them).
   (function () {
@@ -166,7 +168,12 @@
     out.push(`<pattern id="dots${o.mini ? "m" : ""}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="rgba(255,255,255,.18)"/></pattern></defs>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="${th.bg}" stroke="${th.dark}" stroke-width="6"/>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="url(#dots${o.mini ? "m" : ""})"/>`);
-    out.push(decorSvg(tid, t, pts, vb, viewer, !!o.mini));
+    if (BOARD_IMG[tid]) {
+      // Painted backdrop (generated with ComfyUI, see tools/comfy); rotated with the board for the red player.
+      const cid = "bc-" + tid + (o.mini ? "-m" : ""), x = vb[0] + 6, y = vb[1] + 6, w = vb[2] - 12, h = vb[3] - 12;
+      out.push(`<clipPath id="${cid}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="28"/></clipPath>`);
+      out.push(`<image href="${BOARD_IMG[tid]}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"${viewer === 1 ? ` transform="rotate(180 ${x + w / 2} ${y + h / 2})"` : ""}/>`);
+    } else out.push(decorSvg(tid, t, pts, vb, viewer, !!o.mini));
     // regions
     for (const r of t.regions) {
       const poly = r.bases.map(b => pts[b].join(",")).join(" ");

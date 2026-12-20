@@ -25,6 +25,9 @@ data = {
     "terrains": terrains,
     "images": {t["id"]: b64(t["id"] + ".webp") for t in troops["troops"]},
     "keyart": b64("keyart.webp"),
+    # Optional painted backdrops (tools/comfy): assets/boards/<terrain>.webp replaces the vector decor.
+    "boards": {f[:-5]: b64(os.path.join("boards", f)) for f in sorted(os.listdir(os.path.join(HERE, "assets", "boards")))
+               if f.endswith(".webp")} if os.path.isdir(os.path.join(HERE, "assets", "boards")) else {},
 }
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 page = read(HERE, "src", "index.html")
