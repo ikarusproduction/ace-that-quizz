@@ -2,9 +2,11 @@
 
 Jeu mobile de placement tactique au tour par tour pour 2 joueurs (un téléphone chacun, sans Internet), inspiré des mécaniques de *Toy Battle* (Repos Production). L'univers est original : personnages, noms et terrains sont propres au projet.
 
+> **Application Android hors ligne** : `android/`. C'est le même jeu, embarqué dans l'application, avec une liaison directe entre deux téléphones par **Bluetooth**, **Wi-Fi local** ou **partage de connexion**, même en mode avion. L'APK est compilé par GitHub Actions et publié dans les [Releases](https://github.com/ikarusproduction/ace-that-quizz/releases). Voir [`android/README.md`](android/README.md).
+>
 > **Version jouable sur téléphone (web)** : `web/dist/index.html`, publiée comme page Claude. Elle propose 3 modes : contre l'ordinateur, à deux sur un même téléphone, ou sur deux téléphones avec un code de partie. Elle comprend les 10 terrains et les 8 personnages illustrés. Voir [`web/README.md`](web/README.md).
 >
-> **État du projet natif : phases 1 et 2 (moteur) et cœur réseau Wi-Fi.** Le moteur de règles, les 8 troupes, 10 terrains originaux (dont 2 aux mécaniques inédites), l'IA à 3 niveaux, le protocole réseau local (TCP + découverte UDP + code de partie + reconnexion) et la sauvegarde sont écrits et couverts par 129 tests automatisés. **Il n'y a pas encore de projet Unity, de 3D, d'audio, de Bluetooth ni d'APK.** Le détail est dans [`docs/06-plan-et-etat.md`](docs/06-plan-et-etat.md).
+> **État du projet natif : phases 1 et 2 (moteur) et cœur réseau Wi-Fi.** Le moteur de règles, les 8 troupes, 10 terrains originaux (dont 2 aux mécaniques inédites), l'IA à 3 niveaux, le protocole réseau local (TCP + découverte UDP + code de partie + reconnexion) et la sauvegarde sont écrits et couverts par 129 tests automatisés. **Il n'y a pas encore de projet Unity ni de 3D.** Le Bluetooth et l'APK existent via l'application Android ci-dessus. Le détail est dans [`docs/06-plan-et-etat.md`](docs/06-plan-et-etat.md).
 
 ## Démarrage rapide (sans Unity)
 

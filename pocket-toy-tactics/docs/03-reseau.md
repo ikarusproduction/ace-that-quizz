@@ -51,7 +51,11 @@ Objectif : deux téléphones, sans Internet ni serveur, sur un même Wi-Fi, sur 
 
 * `NSLocalNetworkUsageDescription` obligatoire (iOS 14+), sinon les broadcasts sont silencieusement bloqués. Le broadcast UDP demande en plus l'entitlement `com.apple.developer.networking.multicast`, délivré par Apple sur demande. En attendant, le **code de partie** (connexion TCP directe) fonctionne sans cet entitlement.
 
-## Mode B — Bluetooth Low Energy : à faire, non implémenté
+## Application Android hors ligne : implémentée (Bluetooth Classic + Wi-Fi/partage)
+
+En attendant le client Unity, l'application `android/` embarque la version web du jeu et un pont natif en Java (`NetBridge`). Elle relie deux téléphones par Bluetooth RFCOMM ou par TCP sur le Wi-Fi ou le partage de connexion, avec découverte DNS-SD, en mode avion. L'APK est compilé par la CI. **Il reste à la tester sur de vrais appareils.** Voir `android/README.md`.
+
+## Mode B — Bluetooth Low Energy pour le client Unity : conception
 
 Rien n'est simulé : aucun bouton Bluetooth ne doit apparaître tant que le pont natif n'est pas écrit **et** testé sur appareil.
 
