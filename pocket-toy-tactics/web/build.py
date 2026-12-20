@@ -28,9 +28,11 @@ data = {
 }
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 page = read(HERE, "src", "index.html")
-for key, code in (("/*__CONTENT__*/", "window.PTT_DATA=" + blob + ";"),
-                  ("/*__ENGINE__*/", read(HERE, "src", "engine.js")),
-                  ("/*__APP__*/", read(HERE, "src", "app.js"))):
+engine_src = read(HERE, "src", "engine.js")
+app_src = read(HERE, "src", "app.js").replace("/*__NET__*/", read(HERE, "src", "net.js"))
+for key, code in (("/*__CONTENT__*/", "window.PTT_DATA=" + blob + ";window.PTT_ENGINE_SRC=" + json.dumps(engine_src).replace("<", "\\u003c") + ";"),
+                  ("/*__ENGINE__*/", engine_src),
+                  ("/*__APP__*/", app_src)):
     assert "</script" not in code.lower()
     page = page.replace(key, code)
 os.makedirs(os.path.join(HERE, "dist"), exist_ok=True)
@@ -38,3 +40,13 @@ out = os.path.join(HERE, "dist", "index.html")
 with open(out, "w", encoding="utf-8") as f:
     f.write(page)
 print(out, len(page) // 1024, "KB")
+# Same page for the Android app (bundled as an offline asset).
+android = os.path.join(HERE, "..", "android", "app", "src", "main", "assets", "www")
+if os.path.isdir(os.path.dirname(android)):
+    os.makedirs(android, exist_ok=True)
+    skeleton = ('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+                '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>'
+                '</head><body>' + page + '</body></html>')
+    with open(os.path.join(android, "index.html"), "w", encoding="utf-8") as f:
+        f.write(skeleton)
+    print("android asset written")

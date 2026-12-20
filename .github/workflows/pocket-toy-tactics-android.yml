@@ -1,0 +1,56 @@
+name: Pocket Toy Tactics APK
+
+# Builds the offline Android app (WebView + Bluetooth / Wi-Fi link) and publishes the APK as a GitHub
+# release, so it can be downloaded straight to a phone. The build log is attached to the release too.
+on:
+  push:
+    branches: [ccr-587f1388-tijnpr]
+    paths:
+      - "pocket-toy-tactics/**"
+      - ".github/workflows/pocket-toy-tactics-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ptt-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Bundle the game page
+        run: python3 pocket-toy-tactics/web/build.py
+
+      - name: Build APK
+        working-directory: pocket-toy-tactics/android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Publish release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ptt-apk-${{ github.run_number }}"
+          FILES="build.log"
+          APK=pocket-toy-tactics/android/app/build/outputs/apk/release/app-release.apk
+          if [ -f "$APK" ]; then cp "$APK" PocketToyTactics.apk; FILES="PocketToyTactics.apk build.log"; STATUS="APK prêt à installer"; else STATUS="Échec de compilation (voir build.log)"; fi
+          [ -f build.log ] || echo "no log" > build.log
+          gh release create "$TAG" $FILES --target "$GITHUB_SHA" --prerelease \
+            --title "Pocket Toy Tactics Android #${{ github.run_number }}" \
+            --notes "$STATUS. Commit ${GITHUB_SHA}. Téléchargez PocketToyTactics.apk sur le téléphone, puis autorisez l'installation depuis cette source."

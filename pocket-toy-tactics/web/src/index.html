@@ -57,6 +57,8 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 #home .title p { margin: 6px 0 0; font-weight: 800; font-size: 14px; opacity: .95; }
 .menu { display: grid; gap: 12px; padding-block: 18px 24px; max-width: 520px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 .menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.apk-note { margin: 4px 0 0; text-align: center; font-weight: 700; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.apk-note a { color: var(--blue-dark); }
 
 /* ---------- generic sheet pages */
 .topbar { display: flex; align-items: center; gap: 12px; padding-block: 12px; flex: none; }
@@ -120,7 +122,6 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .tok { transform-box: fill-box; transform-origin: center; }
 .tok.drop { animation: drop .55s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes drop { 0% { transform: translateY(-70px) scale(1.5); opacity: 0; } 60% { transform: translateY(4px) scale(.92, 1.08); opacity: 1; } 100% { transform: none; } }
-.tok.idle { animation: idle 2.6s ease-in-out infinite; }
 @keyframes idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .flash { animation: flash 1.2s ease-out both; }
 @keyframes flash { 0% { fill-opacity: .9; } 100% { fill-opacity: .28; } }
@@ -178,14 +179,16 @@ input.codein { font: 600 30px var(--font-display); letter-spacing: .2em; text-tr
   <div class="scroll wrap">
     <div class="menu">
       <button class="btn primary" id="resumeBtn" hidden><span class="ico" style="background:#fff">▶</span><span class="lbl">Reprendre la partie<span class="sub" id="resumeSub"></span></span></button>
-      <button class="btn" data-mode="ai"><span class="ico" style="background:var(--mint)">🤖</span><span class="lbl">Contre l'ordinateur<span class="sub">Facile, normal ou difficile</span></span></button>
-      <button class="btn" data-mode="hotseat"><span class="ico" style="background:var(--sky)">⇅</span><span class="lbl">À deux sur ce téléphone<span class="sub">On se passe le téléphone, supports cachés</span></span></button>
-      <button class="btn" data-mode="online"><span class="ico" style="background:var(--lavender)">📱</span><span class="lbl">Deux téléphones<span class="sub">Un code de partie, chacun son écran</span></span></button>
+      <button class="btn" data-mode="ai"><span class="ico" style="background:var(--mint)"></span><span class="lbl">Contre l'ordinateur<span class="sub">Facile, normal ou difficile</span></span></button>
+      <button class="btn" data-mode="hotseat"><span class="ico" style="background:var(--sky)"></span><span class="lbl">À deux sur ce téléphone<span class="sub">On se passe le téléphone, supports cachés</span></span></button>
+      <button class="btn" data-mode="online"><span class="ico" style="background:var(--lavender)"></span><span class="lbl">Deux téléphones<span class="sub">En ligne, un code de partie, chacun son écran</span></span></button>
+      <button class="btn" data-mode="p2p"><span class="ico" style="background:var(--lavender)"></span><span class="lbl">Deux téléphones hors ligne<span class="sub">Bluetooth, Wi-Fi ou partage de connexion, même en mode avion</span></span></button>
       <div class="menu-row">
         <button class="btn" id="rulesBtn">Règles</button>
         <button class="btn" id="charsBtn">Les jouets</button>
       </div>
       <button class="btn" id="settingsBtn">Réglages</button>
+      <p class="apk-note" id="apkNote">Pour jouer sans Internet (mode avion, Bluetooth ou Wi-Fi local), installez l'application Android :<br><a href="https://github.com/ikarusproduction/ace-that-quizz/releases" target="_blank" rel="noopener">télécharger l'APK</a></p>
     </div>
   </div>
 </section>
@@ -225,6 +228,26 @@ input.codein { font: 600 30px var(--font-display); letter-spacing: .2em; text-tr
         <p>Donnez ce code à votre adversaire :</p>
         <div class="code" id="codeOut">-----</div>
         <p class="thinking" id="waitTxt">En attente du second joueur</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= OFFLINE (Android app) ================= -->
+<section id="p2p" class="screen" hidden>
+  <div class="topbar wrap"><button class="iconbtn" data-back aria-label="Retour">←</button><h2>Hors ligne</h2></div>
+  <div class="scroll wrap">
+    <div class="section">
+      <div class="seg" id="p2pSeg"><button data-v="bt" aria-pressed="true">Bluetooth</button><button data-v="wifi">Wi-Fi / partage</button></div>
+      <div class="effectbox" id="p2pStatus"></div>
+      <div id="p2pWait" class="effectbox" hidden><p class="thinking" id="p2pWaitTxt" style="margin:0">En attente du second joueur</p></div>
+      <button class="btn primary" id="p2pCreate">Créer une partie<span class="sub">&nbsp;· vous jouez les Bleus</span></button>
+      <button class="btn blue" id="p2pJoin">Rejoindre une partie</button>
+      <div id="p2pList" style="display:grid;gap:10px"></div>
+      <div id="p2pManual" hidden style="display:grid;gap:10px">
+        <div class="label">Ou par adresse (affichée sur le téléphone hôte)</div>
+        <input class="codein" id="p2pIp" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.43.1" aria-label="Adresse de l'hôte" style="font-size:22px;letter-spacing:.05em">
+        <button class="btn" id="p2pConnectIp">Se connecter</button>
       </div>
     </div>
   </div>

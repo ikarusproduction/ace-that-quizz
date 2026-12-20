@@ -1,0 +1,49 @@
+plugins {
+    id "com.android.application"
+}
+
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace "com.pockettoytactics.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.pockettoytactics.app"
+        minSdk 24
+        targetSdk 34
+        versionCode runNumber
+        versionName "0.3." + runNumber
+    }
+
+    signingConfigs {
+        // Test key committed on purpose so that every build can be installed over the previous one.
+        // It is NOT a secret: use a private key for any store release.
+        test {
+            storeFile file("ptt-test.keystore")
+            storePassword "pockettoy"
+            keyAlias "ptt"
+            keyPassword "pockettoy"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.test
+        }
+        debug {
+            signingConfig signingConfigs.test
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

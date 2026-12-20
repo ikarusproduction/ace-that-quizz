@@ -18,6 +18,15 @@
   const IMG = {};
   for (const t of content.troops) IMG[t.id] = b64Url(DATA.images[t.id], "image/webp");
   $("keyart").src = b64Url(DATA.keyart, "image/webp");
+  // Shared SVG definitions, created once: token portraits and their circular clip (re-creating
+  // <image> elements on every render made phones re-decode them).
+  (function () {
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    defs.setAttribute("width", "0"); defs.setAttribute("height", "0"); defs.setAttribute("aria-hidden", "true");
+    defs.style.position = "absolute";
+    defs.innerHTML = `<defs><clipPath id="cc"><circle r="22"/></clipPath>${content.troops.map(tr => `<image id="im-${tr.id}" href="${IMG[tr.id]}" x="-22" y="-22" width="44" height="44" preserveAspectRatio="xMidYMid slice"/>`).join("")}</defs>`;
+    document.body.appendChild(defs);
+  })();
 
   // ------------------------------------------------------------------ storage (per-device conveniences)
   const store = {
@@ -98,7 +107,7 @@
   };
 
   // ------------------------------------------------------------------ screens
-  const screens = ["home", "setup", "lobby", "chars", "rules", "settings", "game"];
+  const screens = ["home", "setup", "lobby", "p2p", "chars", "rules", "settings", "game"];
   let screenStack = ["home"];
   function show(id, push = true) {
     for (const s of screens) $(s).hidden = s !== id;
@@ -151,8 +160,7 @@
     const t = content.terrains[tid], th = THEME[tid], { pts, vb } = project(t, viewer);
     const special = s ? s.special : true;
     const out = [];
-    out.push(`<defs><clipPath id="cc${o.mini ? "m" : ""}"><circle r="22"/></clipPath>`);
-    if (!o.mini) for (const tr of content.troops) out.push(`<image id="im-${tr.id}" href="${IMG[tr.id]}" x="-22" y="-22" width="44" height="44" preserveAspectRatio="xMidYMid slice"/>`);
+    out.push(`<defs>`);
     out.push(`<pattern id="dots${o.mini ? "m" : ""}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="rgba(255,255,255,.18)"/></pattern></defs>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="${th.bg}" stroke="${th.dark}" stroke-width="6"/>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="url(#dots${o.mini ? "m" : ""})"/>`);
@@ -211,7 +219,7 @@
         const st = s.stacks[n.id];
         if (st.length) {
           const top = st[st.length - 1];
-          g.push(tokenSvg(top, o.drop && o.drop.has(n.id) ? "drop" : "idle"));
+          g.push(tokenSvg(top, o.drop && o.drop.has(n.id) ? "drop" : ""));
           if (st.length > 1) g.push(`<circle cx="-22" cy="-22" r="11" fill="#fff" stroke="#2b2240" stroke-width="2"/><text x="-22" y="-17.5" text-anchor="middle" font-size="12" font-weight="800" fill="#2b2240">${st.length}</text>`);
         }
       }
@@ -227,16 +235,17 @@
     const sv = store.get("ptt-save", null);
     const ok = sv && sv.state && sv.state.phase !== "GameOver" && content.terrains[sv.state.terrain];
     $("resumeBtn").hidden = !ok;
-    if (ok) $("resumeSub").textContent = (sv.mode === "ai" ? "Contre l'ordinateur" : sv.mode === "online" ? "Deux téléphones, code " + sv.code : "À deux sur ce téléphone") + " · " + content.terrains[sv.state.terrain].name + " · tour " + sv.state.turn;
+    if (ok) $("resumeSub").textContent = (sv.mode === "ai" ? "Contre l'ordinateur" : sv.mode === "online" ? "Deux téléphones, code " + sv.code : sv.mode === "p2p" ? "Hors ligne (" + (sv.p2p && sv.p2p.transport === "bt" ? "Bluetooth" : "Wi-Fi") + ")" : "À deux sur ce téléphone") + " · " + content.terrains[sv.state.terrain].name + " · tour " + sv.state.turn;
   }
   document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
     SFX.click();
     setup.mode = b.dataset.mode;
     if (setup.mode === "online") { openLobby(); return; }
+    if (setup.mode === "p2p") { openP2p(); return; }
     openSetup();
   }));
   // character portraits as menu icons
-  const icoMap = { ai: "xb42", hotseat: "captain", online: "star" };
+  const icoMap = { ai: "xb42", hotseat: "captain", online: "star", p2p: "crochet" };
   document.querySelectorAll("[data-mode]").forEach(b => {
     const ico = b.querySelector(".ico");
     ico.textContent = "";
@@ -245,7 +254,7 @@
   $("resumeBtn").addEventListener("click", () => { SFX.click(); resume(); });
 
   function openSetup() {
-    $("setupTitle").textContent = setup.mode === "ai" ? "Contre l'ordinateur" : setup.mode === "hotseat" ? "À deux sur ce téléphone" : "Créer une partie en ligne";
+    $("setupTitle").textContent = setup.mode === "ai" ? "Contre l'ordinateur" : setup.mode === "hotseat" ? "À deux sur ce téléphone" : setup.mode === "p2p" ? "Créer une partie hors ligne" : "Créer une partie en ligne";
     $("levelBox").hidden = setup.mode !== "ai";
     const grid = $("terrainGrid");
     grid.innerHTML = "";
@@ -274,6 +283,7 @@
   $("startBtn").addEventListener("click", () => {
     SFX.click();
     if (setup.mode === "online") { onlineCreate(); return; }
+    if (setup.mode === "p2p") { p2pHost(); return; }
     startLocal();
   });
 
@@ -326,7 +336,7 @@
     if (m === "ai") { G.ai[1] = new Ai(engine, G.level); G.viewer = 0; G.names = ["Vous", "Ordinateur (" + { easy: "facile", normal: "normal", hard: "difficile" }[G.level] + ")"]; }
     else if (m === "hotseat") G.names = ["Joueur Bleu", "Joueur Rouge"];
     else G.names = G.mySide === 0 ? ["Vous", "Adversaire"] : ["Adversaire", "Vous"];
-    if (m === "online") G.viewer = G.mySide;
+    if (m === "online" || m === "p2p") G.viewer = G.mySide;
     UI = { sel: null, busy: false, drop: new Set(), flash: new Set(), newTiles: new Set(), log: [] };
     document.getElementById("game").style.setProperty("--board-bg", THEME[G.s.terrain].bg);
     screenStack = ["home", "game"];
@@ -338,6 +348,7 @@
     const sv = store.get("ptt-save", null);
     if (!sv) return;
     if (sv.mode === "online") { onlineRejoin(sv.code); return; }
+    if (sv.mode === "p2p") { p2pResume(sv); return; }
     G = { mode: sv.mode, s: sv.state, level: sv.level || "normal", viewer: sv.viewer || 0 };
     initGame();
     if (G.mode === "hotseat") { G.viewer = G.s.active; passScreen(true); }
@@ -346,12 +357,13 @@
   function save() {
     if (!G) return;
     if (G.s.phase === "GameOver") { store.del("ptt-save"); return; }
-    store.set("ptt-save", { mode: G.mode, state: G.s, level: G.level, viewer: G.viewer, code: G.code });
+    store.set("ptt-save", { mode: G.mode, state: G.s, level: G.level, viewer: G.viewer, code: G.code, mySide: G.mySide, p2p: G.p2p });
   }
   let wake = null;
   async function requestWake() { try { wake = await navigator.wakeLock.request("screen"); } catch (e) { /* not granted */ } }
 
-  const myControl = () => G && G.s.phase !== "GameOver" && G.s.active === G.viewer && !G.ai[G.s.active] && (G.mode !== "online" || G.s.active === G.mySide);
+  const networked = () => G && (G.mode === "online" || G.mode === "p2p");
+  const myControl = () => G && G.s.phase !== "GameOver" && G.s.active === G.viewer && !G.ai[G.s.active] && (!networked() || G.s.active === G.mySide);
 
   // ------------------------------------------------------------------ rendering
   function render() {
@@ -419,7 +431,7 @@
     }
     if (!myControl()) {
       if (G.ai[s.active]) setPrompt(`<span class="thinking">${esc(G.names[s.active])} réfléchit</span>`);
-      else if (G.mode === "online") setPrompt(`<span class="thinking">Tour de l'adversaire</span>`);
+      else if (networked()) setPrompt(G.link && !G.link.up ? `<span class="thinking">Connexion perdue, reconnexion</span>` : `<span class="thinking">Tour de l'adversaire</span>`);
       else setPrompt("");
       return;
     }
@@ -527,7 +539,7 @@
   });
   function quitGame() {
     save();
-    if (ON.unsub) { ON.unsub(); ON.unsub = null; }
+    if (G && G.link) G.link.close();
     G = null; screenStack = ["home"]; show("home", false); refreshHome();
   }
 
@@ -538,7 +550,7 @@
     const prevActive = G.s.active;
     const r = engine.apply(G.s, cmd);
     if (r.error !== "None") { SFX.error(); toast(RULE_FR[r.error] || r.error); render(); return; }
-    if (G.mode === "online") onlinePush(r.events);
+    if (G.link) G.link.sendMove(G.s.seq, cmd);
     handleEvents(r.events, prevActive);
   }
 
@@ -642,7 +654,7 @@
     const over = events.find(e => e.type === "GameOver");
     if (over) {
       setTimeout(() => {
-        const human = G.mode === "ai" ? G.s.winner === 0 : G.mode === "online" ? G.s.winner === G.mySide : true;
+        const human = G.mode === "ai" ? G.s.winner === 0 : networked() ? G.s.winner === G.mySide : true;
         (human ? SFX.win : SFX.lose)(); if (human) confetti();
         setTimeout(showResult, 900 * Math.max(opts.speed, 0.3));
       }, delay + 300);
@@ -656,20 +668,22 @@
     if (s.phase === "GameOver") return;
     // auto-accept draw effects for the local human
     if (myControl() && opts.autoDraw && s.pending && (s.pending.kind === "TroopDraw" || s.pending.kind === "TerrainDraw")) {
-      setTimeout(() => act({ t: "Choose", p: s.active }), 350 * Math.max(opts.speed, 0.4));
+      setTimeout(() => act({ t: "Choose", p: s.active }), 120);
       return;
     }
     if (G.mode === "hotseat" && prevActive != null && s.active !== prevActive) { passScreen(false); return; }
     if (G.ai[s.active]) {
       UI.busy = true;
       render();
-      setTimeout(() => {
-        const bot = G && G.ai[G.s.active];
-        if (!bot) { UI.busy = false; return; }
-        const cmd = bot.choose(G.s, G.s.active);
-        UI.busy = false;
-        act(cmd);
-      }, (s.phase === "TurnAction" ? 750 : 450) * Math.max(opts.speed, 0.25));
+      const game = G, seq = s.seq, t0 = Date.now();
+      const minWait = (s.phase === "TurnAction" ? 420 : 200) * Math.max(opts.speed, 0.25);
+      aiChoose(G.ai[s.active], s, s.active).then(cmd => {
+        setTimeout(() => {
+          if (G !== game || G.s.seq !== seq) { UI.busy = false; return; }
+          UI.busy = false;
+          act(cmd);
+        }, Math.max(0, minWait - (Date.now() - t0)));
+      });
     }
   }
 
@@ -683,19 +697,19 @@
         o.style.background = next ? "#e2483d" : "#2f7fd8";
         o.querySelector("[data-go]").addEventListener("click", () => { SFX.click(); G.viewer = next; close(); render(); });
       });
-    }, first ? 0 : 900 * Math.max(opts.speed, 0.3));
+    }, first ? 0 : 500 * Math.max(opts.speed, 0.3));
   }
 
   function showResult() {
     const s = G.s, t = content.terrains[s.terrain];
     let title = `Victoire ${SIDE[s.winner]} !`;
     if (G.mode === "ai") title = s.winner === 0 ? "Vous avez gagné !" : "L'ordinateur gagne…";
-    if (G.mode === "online") title = s.winner === G.mySide ? "Vous avez gagné !" : "Votre adversaire gagne…";
+    if (networked()) title = s.winner === G.mySide ? "Vous avez gagné !" : "Votre adversaire gagne…";
     const hero = [...s.stacks[Object.keys(s.stacks).find(k => t.node[k].type === "hq" && s.stacks[k].length)] || []].pop();
     const img = hero != null ? IMG[content.troop(hero).id] : IMG[s.winner ? "roxy" : "captain"];
     modal(`<img class="big" src="${img}" alt=""><h2>${esc(title)}</h2><p>${esc(WIN_FR[s.winReason])}</p>
       <p style="font-family:var(--font-display);font-size:20px">Médailles : <span style="color:var(--blue)">Bleu ${s.players[0].medals}</span> · <span style="color:var(--tomato)">Rouge ${s.players[1].medals}</span></p>
-      ${G.mode !== "online" ? '<button class="btn primary" data-a="again">Rejouer ce terrain</button>' : ""}
+      ${!networked() ? '<button class="btn primary" data-a="again">Rejouer ce terrain</button>' : ""}
       <button class="btn" data-a="board">Revoir le plateau</button><button class="btn" data-a="menu">Menu</button>`, (o, close) => {
       o.addEventListener("click", e => {
         const a = e.target.closest("[data-a]"); if (!a) return;
@@ -706,105 +720,17 @@
     });
   }
 
-  // ------------------------------------------------------------------ two phones (shared artifact store)
-  const ON = { db: null, uid: null, ref: null, unsub: null, writing: Promise.resolve(), ready: false };
-  const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  function lobbyStatus(html) { $("lobbyStatus").innerHTML = html; }
-  async function onlineInit() {
-    if (ON.ready) return true;
-    if (!window.claude || !window.claude.use) { lobbyStatus("Le mode deux téléphones fonctionne quand le jeu est ouvert dans Claude (lien de partage). Ici, jouez contre l'ordinateur ou à deux sur ce téléphone."); return false; }
-    const timer = new Promise(r => setTimeout(() => r(null), 10000));
-    ON.db = await Promise.race([window.claude.use("db"), timer]);
-    if (!ON.db) { lobbyStatus("Le partage de partie n'est pas disponible pour vous sur cette page (connexion à Claude requise, avec un accès en modification au jeu)."); return false; }
-    let uid = null;
-    try { const user = await window.claude.use("user"); uid = user ? await user.id() : null; } catch (e) { uid = null; }
-    if (!uid) { uid = store.get("ptt-uid", null) || "dev-" + Math.random().toString(36).slice(2, 10); store.set("ptt-uid", uid); }
-    ON.uid = uid; ON.ready = true;
+/*__NET__*/
+  // Android back button (called by the app): close a dialog, go back a screen, or open the game menu.
+  window.PTTBack = () => {
+    const o = document.querySelector(".overlay");
+    if (o) { if (!o.dataset.locked) o.remove(); return true; }
+    const cur = screenStack[screenStack.length - 1] || "home";
+    if (cur === "home") return false;
+    if (cur === "game") { $("menuBtn").click(); return true; }
+    back();
     return true;
-  }
-  async function openLobby() {
-    show("lobby");
-    $("waitBox").hidden = true;
-    $("lobbyActions").hidden = true;
-    lobbyStatus("Connexion au service de partage…");
-    if (await onlineInit()) {
-      lobbyStatus("Créez une partie et donnez le code à votre adversaire, ou entrez son code. Chaque joueur ouvre ce même jeu sur son téléphone.");
-      $("lobbyActions").hidden = false;
-    }
-  }
-  $("createOnline").addEventListener("click", () => { SFX.click(); setup.mode = "online"; openSetup(); });
-  $("joinOnline").addEventListener("click", () => { SFX.click(); onlineJoin($("codeIn").value.trim().toUpperCase()); });
-  async function onlineCreate() {
-    if (!(await onlineInit())) { openLobby(); return; }
-    let code = "";
-    for (let i = 0; i < 5; i++) code += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)];
-    const s = engine.newGame(setup.terrain, randomSeed(), { special: setup.special });
-    ON.ref = ON.db.doc("games/" + code);
-    try {
-      await ON.ref.set({ v: 1, code, seq: 0, state: JSON.stringify(s), events: "[]", blue: ON.uid, red: "", created: Date.now() });
-    } catch (e) { toast("Impossible de créer la partie (" + (e && e.code || "erreur") + ")."); return; }
-    show("lobby");
-    $("lobbyActions").hidden = true;
-    $("waitBox").hidden = false;
-    $("codeOut").textContent = code;
-    lobbyStatus("Partie créée sur « " + esc(content.terrains[setup.terrain].name) + " ». Vous jouez les Bleus.");
-    subscribe(code, 0);
-  }
-  async function onlineJoin(code) {
-    if (!/^[A-Z0-9]{5}$/.test(code)) { toast("Le code fait 5 caractères."); return; }
-    if (!(await onlineInit())) return;
-    ON.ref = ON.db.doc("games/" + code);
-    let snap;
-    try { snap = await ON.ref.get(); } catch (e) { toast("Service indisponible, réessayez."); return; }
-    if (!snap.exists) { toast("Aucune partie avec ce code."); return; }
-    const d = snap.data();
-    let side;
-    if (d.blue === ON.uid) side = 0;
-    else if (d.red === ON.uid) side = 1;
-    else if (!d.red) {
-      try { await ON.ref.update({ red: ON.uid }); } catch (e) { toast("Impossible de rejoindre : il faut un accès en modification au jeu."); return; }
-      side = 1;
-    } else { toast("Cette partie a déjà deux joueurs."); return; }
-    subscribe(code, side);
-  }
-  async function onlineRejoin(code) {
-    show("lobby");
-    if (await onlineInit()) onlineJoin(code);
-  }
-  function subscribe(code, side) {
-    if (ON.unsub) ON.unsub();
-    let started = false;
-    ON.unsub = ON.ref.onSnapshot(snap => {
-      if (!snap.exists) return;
-      const d = snap.data();
-      if (!started) {
-        if (!d.red) return; // waiting for the second player
-        started = true;
-        G = { mode: "online", s: JSON.parse(d.state), mySide: side, code, level: null };
-        initGame();
-        SFX.win();
-        toast(side === 0 ? "Votre adversaire est là !" : "Vous jouez les Rouges.");
-        afterTurnChange();
-        return;
-      }
-      if (!G || G.mode !== "online" || G.code !== code) return;
-      if (d.seq > G.s.seq) {
-        const prevActive = G.s.active;
-        G.s = JSON.parse(d.state);
-        const evs = JSON.parse(d.events || "[]").map(e => Object.assign({}, e, e.type === "TilesDrawn" && e.p !== G.mySide ? { tiles: [] } : {}));
-        handleEvents(evs, prevActive);
-      }
-    }, err => { toast("Connexion à la partie perdue (" + (err && err.code) + "). Revenez au menu pour la reprendre."); });
-  }
-  function onlinePush(events) {
-    const payload = { seq: G.s.seq, state: JSON.stringify(G.s), events: JSON.stringify(events) };
-    ON.writing = ON.writing.then(async () => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try { await ON.ref.update(payload); return; }
-        catch (e) { if (attempt === 2) toast("Coup non envoyé : vérifiez la connexion, puis rouvrez la partie depuis le menu."); else await new Promise(r => setTimeout(r, 800 + Math.random() * 600)); }
-      }
-    });
-  }
+  };
 
   refreshHome();
 })();
