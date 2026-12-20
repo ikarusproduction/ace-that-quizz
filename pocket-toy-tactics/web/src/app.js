@@ -106,6 +106,7 @@
     error: () => tone(160, 0.16, "sawtooth", 0.06),
   };
 
+/*__MUSIC__*/
   // ------------------------------------------------------------------ screens
   const screens = ["home", "setup", "lobby", "p2p", "chars", "rules", "settings", "game"];
   let screenStack = ["home"];
@@ -138,6 +139,7 @@
     return close;
   }
 
+/*__DECOR__*/
   // ------------------------------------------------------------------ board geometry and SVG
   const U = 64;
   function project(t, viewer) {
@@ -164,6 +166,7 @@
     out.push(`<pattern id="dots${o.mini ? "m" : ""}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="rgba(255,255,255,.18)"/></pattern></defs>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="${th.bg}" stroke="${th.dark}" stroke-width="6"/>`);
     out.push(`<rect x="${vb[0] + 6}" y="${vb[1] + 6}" width="${vb[2] - 12}" height="${vb[3] - 12}" rx="28" fill="url(#dots${o.mini ? "m" : ""})"/>`);
+    out.push(decorSvg(tid, t, pts, vb, viewer, !!o.mini));
     // regions
     for (const r of t.regions) {
       const poly = r.bases.map(b => pts[b].join(",")).join(" ");
@@ -293,6 +296,8 @@
   $("optAutoDraw").checked = opts.autoDraw;
   $("speedSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === opts.speed)));
   $("optSound").addEventListener("change", e => { opts.sound = e.target.checked; store.set("ptt-opts", opts); });
+  $("optMusic").checked = opts.music !== false;
+  $("optMusic").addEventListener("change", e => MUSIC.setOn(e.target.checked));
   $("optAutoDraw").addEventListener("change", e => { opts.autoDraw = e.target.checked; store.set("ptt-opts", opts); });
   $("speedSeg").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -524,6 +529,7 @@
       <p style="font-size:14px">${esc(content.terrains[G.s.terrain].name)} · tour ${G.s.turn}${G.mode === "online" ? " · code " + esc(G.code) : ""}</p>
       <button class="btn" data-a="rules">Règles</button>
       <button class="btn" data-a="sound">${opts.sound ? "Couper le son" : "Activer le son"}</button>
+      <button class="btn" data-a="music">${opts.music !== false ? "Couper la musique" : "Activer la musique"}</button>
       <button class="btn red" data-a="quit">Quitter la partie</button>
       <div class="label" style="text-align:left">Historique</div><div class="log">${logHtml}</div>
       <button class="btn primary" data-a="close">Continuer</button>`, (o, close) => {
@@ -531,6 +537,7 @@
         const a = e.target.closest("[data-a]"); if (!a) return;
         SFX.click();
         if (a.dataset.a === "close") close();
+        if (a.dataset.a === "music") { MUSIC.setOn(opts.music === false); $("optMusic").checked = opts.music !== false; close(); }
         if (a.dataset.a === "sound") { opts.sound = !opts.sound; store.set("ptt-opts", opts); $("optSound").checked = opts.sound; close(); }
         if (a.dataset.a === "rules") { close(); $("rulesText").innerHTML = RULES_HTML; show("rules"); }
         if (a.dataset.a === "quit") { close(); quitGame(); }

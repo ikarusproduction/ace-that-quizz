@@ -29,7 +29,8 @@ data = {
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 page = read(HERE, "src", "index.html")
 engine_src = read(HERE, "src", "engine.js")
-app_src = read(HERE, "src", "app.js").replace("/*__NET__*/", read(HERE, "src", "net.js"))
+app_src = (read(HERE, "src", "app.js").replace("/*__NET__*/", read(HERE, "src", "net.js"))
+           .replace("/*__DECOR__*/", read(HERE, "src", "decor.js")).replace("/*__MUSIC__*/", read(HERE, "src", "music.js")))
 for key, code in (("/*__CONTENT__*/", "window.PTT_DATA=" + blob + ";window.PTT_ENGINE_SRC=" + json.dumps(engine_src).replace("<", "\\u003c") + ";"),
                   ("/*__ENGINE__*/", engine_src),
                   ("/*__APP__*/", app_src)):
